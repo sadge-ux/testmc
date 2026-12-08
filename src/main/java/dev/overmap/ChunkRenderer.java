@@ -2,14 +2,15 @@ package dev.overmap;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/** Widok z góry jednego chunka (16x16 pikseli) do tablicy ARGB. Tylko overworld (dół świata = -64). */
+/** Widok z góry jednego chunka (16x16 pikseli) do tablicy ARGB, z kolorami biomów. Tylko overworld (dół = -64). */
 final class ChunkRenderer {
     private static final int MIN_Y = -64;
-    private static final int WATER = 0x4064DC;
 
     private ChunkRenderer() {
     }
@@ -36,6 +37,7 @@ final class ChunkRenderer {
                         y--;
                         continue;
                     }
+                    Biome biome = chunk.getNoiseBiome(wx >> 2, y >> 2, wz >> 2).value();
                     if (st.getFluidState().is(FluidTags.WATER)) {
                         int yy = y;
                         while (yy >= MIN_Y) {
@@ -47,10 +49,12 @@ final class ChunkRenderer {
                         int bottom = 0;
                         if (yy >= MIN_Y) {
                             pos.set(wx, yy, wz);
-                            bottom = chunk.getBlockState(pos).getMapColor(chunk, pos).col;
+                            BlockState bs = chunk.getBlockState(pos);
+                            bottom = tint(bs, bs.getMapColor(chunk, pos).col, biome, wx, wz);
                         }
                         if (bottom == 0) bottom = 0x706040;
-                        color[i] = mix(bottom, WATER, clamp(0.4f + depth * 0.04f, 0.4f, 0.92f));
+                        int waterColor = biome.getWaterColor() & 0xFFFFFF;
+                        color[i] = mix(bottom, waterColor, clamp(0.4f + depth * 0.04f, 0.4f, 0.92f));
                         water[i] = true;
                         top[i] = y;
                         has[i] = true;
@@ -61,7 +65,7 @@ final class ChunkRenderer {
                         y--;
                         continue;
                     }
-                    color[i] = rgb;
+                    color[i] = tint(st, rgb, biome, wx, wz);
                     top[i] = y;
                     has[i] = true;
                     break;
@@ -84,6 +88,21 @@ final class ChunkRenderer {
                 out[i] = 0xFF000000 | c;
             }
         }
+    }
+
+    /** Kolor zależny od biomu dla trawy i liści (tak jak w grze). */
+    private static int tint(BlockState st, int base, Biome biome, int wx, int wz) {
+        if (st.is(Blocks.GRASS_BLOCK) || st.is(Blocks.SHORT_GRASS) || st.is(Blocks.TALL_GRASS)
+                || st.is(Blocks.FERN) || st.is(Blocks.LARGE_FERN) || st.is(Blocks.SUGAR_CANE)) {
+            return biome.getGrassColor(wx, wz) & 0xFFFFFF;
+        }
+        if (st.is(Blocks.SPRUCE_LEAVES)) return 0x619961;
+        if (st.is(Blocks.BIRCH_LEAVES)) return 0x80A755;
+        if (st.is(Blocks.OAK_LEAVES) || st.is(Blocks.JUNGLE_LEAVES) || st.is(Blocks.ACACIA_LEAVES)
+                || st.is(Blocks.DARK_OAK_LEAVES) || st.is(Blocks.MANGROVE_LEAVES) || st.is(Blocks.VINE)) {
+            return biome.getFoliageColor() & 0xFFFFFF;
+        }
+        return base;
     }
 
     private static float clamp(float v, float lo, float hi) {
