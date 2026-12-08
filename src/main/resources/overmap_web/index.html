@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OverMap</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #0e1116; font-family: system-ui, sans-serif; }
+  #map { position: absolute; inset: 0; background: #0e1116; }
+  .leaflet-tile { image-rendering: pixelated; }
+  .box { position: absolute; z-index: 1000; background: rgba(20,24,32,.88); color: #e6e9ef; border-radius: 10px; font-size: 13px; }
+  #panel { top: 12px; right: 12px; padding: 10px 12px; min-width: 170px; max-height: 60vh; overflow: auto; }
+  #panel h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8b93a3; }
+  .p { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+  .p img { width: 20px; height: 20px; border-radius: 3px; image-rendering: pixelated; }
+  .p:hover { color: #fff; }
+  #coords { left: 12px; bottom: 12px; padding: 6px 10px; font: 13px ui-monospace, monospace; }
+  .pm { position: relative; }
+  .pm img { width: 28px; height: 28px; border-radius: 4px; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.6); image-rendering: pixelated; background: #333; }
+  .pm span { position: absolute; left: 50%; top: 32px; transform: translateX(-50%); white-space: nowrap;
+             background: rgba(20,24,32,.85); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel" class="box" hidden><h3>Gracze (<span id="count">0</span>)</h3><div id="list"></div></div>
+<div id="coords" class="box">X 0  Z 0</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(async () => {
+  const s = await (await fetch('/data/settings.json')).json();
+
+  // lng = X, lat = Z, oś Z rośnie w dół (jak w Minecraft)
+  const CRS = L.extend({}, L.CRS.Simple, { transformation: new L.Transformation(1, 0, 1, 0) });
+  const map = L.map('map', {
+    crs: CRS, minZoom: -s.zoomOut, maxZoom: 3, zoomSnap: 1,
+    attributionControl: false, zoomControl: true
+  });
+
+  const blank = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  const tiles = L.tileLayer('/tiles/{z}/{x}_{y}.png?v={v}', {
+    tileSize: 512, minNativeZoom: -s.zoomOut, maxNativeZoom: 0,
+    minZoom: -s.zoomOut, maxZoom: 3, noWrap: true, errorTileUrl: blank, keepBuffer: 4, v: Date.now()
+  }).addTo(map);
+  setInterval(() => { tiles.options.v = Date.now(); tiles.redraw(); }, 30000);
+
+  map.setView([s.spawn.z, s.spawn.x], 0);
+  if (s.showSpawn) {
+    L.circleMarker([s.spawn.z, s.spawn.x], { radius: 6, color: '#fff', weight: 2, fillColor: '#e5484d', fillOpacity: 1 })
+      .bindTooltip('Spawn').addTo(map);
+  }
+
+  const coords = document.getElementById('coords');
+  map.on('mousemove', e => {
+    coords.textContent = `X ${Math.floor(e.latlng.lng)}  Z ${Math.floor(e.latlng.lat)}`;
+  });
+
+  if (!s.showPlayers) return;
+  const panel = document.getElementById('panel');
+  const list = document.getElementById('list');
+  const count = document.getElementById('count');
+  panel.hidden = false;
+  const markers = new Map();
+
+  async function poll() {
+    let players;
+    try { players = await (await fetch('/data/players.json', { cache: 'no-store' })).json(); }
+    catch (e) { return; }
+
+    const seen = new Set();
+    for (const p of players) {
+      seen.add(p.uuid);
+      const pos = [p.z, p.x];
+      let m = markers.get(p.uuid);
+      if (!m) {
+        const el = document.createElement('div');
+        el.className = 'pm';
+        const img = document.createElement('img');
+        img.src = 'https://mc-heads.net/avatar/' + p.uuid + '/28';
+        const label = document.createElement('span');
+        label.textContent = p.name;
+        el.append(img, label);
+        m = L.marker(pos, {
+          icon: L.divIcon({ className: '', html: el, iconSize: [28, 28], iconAnchor: [14, 14] }),
+          zIndexOffset: 1000
+        }).addTo(map);
+        markers.set(p.uuid, m);
+      } else {
+        m.setLatLng(pos);
+      }
+    }
+    for (const [id, m] of markers) {
+      if (!seen.has(id)) { map.removeLayer(m); markers.delete(id); }
+    }
+
+    count.textContent = players.length;
+    list.replaceChildren(...players.map(p => {
+      const row = document.createElement('div');
+      row.className = 'p';
+      const img = document.createElement('img');
+      img.src = 'https://mc-heads.net/avatar/' + p.uuid + '/20';
+      const name = document.createElement('span');
+      name.textContent = p.name;
+      row.append(img, name);
+      row.onclick = () => map.setView([p.z, p.x], Math.max(map.getZoom(), 0));
+      return row;
+    }));
+  }
+  poll();
+  setInterval(poll, 2000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="overmap"
+version="1.0.0"
+displayName="OverMap"
+description='Lekka mapa overworlda w przeglądarce (w stylu squaremap). Mod serwerowy.'
+
+[[dependencies.overmap]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.overmap]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
