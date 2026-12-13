@@ -95,7 +95,7 @@ public sealed class AddonScanner
             report.Warnings.Add("Nie znaleziono plików MDL. Jeśli addon zawiera już FBX/DMX/SMD, można je skopiować do etapu przygotowania.");
 
         report.Warnings.Add("s&box ModelDoc nie importuje bezpośrednio Source 1 MDL. Model trzeba najpierw wyeksportować do FBX, DMX lub SMD.");
-        report.Warnings.Add("Wersja 0.1 analizuje zasoby i przygotowuje paczkę. Automatyczny retargeting i generowanie AG2 nie są jeszcze zaimplementowane.");
+        report.Warnings.Add("Wersja 0.4 uruchamia skonfigurowany dekompilator dla wykrytych modeli MDL. Automatyczny retargeting szkieletów i animacji nie jest jeszcze zaimplementowany.");
         return report;
     }
 }

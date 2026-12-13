@@ -28,6 +28,7 @@ public sealed class ModelEntry
     public List<string> CompanionFiles { get; set; } = [];
     public bool IsDirectlyImportableBySbox { get; set; }
     public string Status { get; set; } = "";
+    public List<string> ExportedModelFiles { get; set; } = [];
 }
 
 public sealed class MaterialEntry

@@ -167,7 +167,15 @@ public partial class MainWindow : Window
         try
         {
             StatusText.Text = "Przygotowywanie paczki...";
-            var path = await _builder.BuildAsync(_lastReport);
+            var decompiler = DecompilerPathBox.Text.Trim();
+            if (_lastReport.Models.Count > 0 && string.IsNullOrWhiteSpace(decompiler))
+            {
+                var choice = MessageBox.Show(
+                    "Nie wybrano dekompilatora MDL. Paczka zostanie przygotowana z teksturami i plikami źródłowymi, ale bez eksportu geometrii. Kontynuować?",
+                    "Brak dekompilatora", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (choice != MessageBoxResult.Yes) return;
+            }
+            var path = await _builder.BuildAsync(_lastReport, decompiler, DecompilerArgsBox.Text);
             Log($"Paczka przygotowana: {path}");
             foreach (var note in _lastReport.Notes)
                 Log($"INFO: {note}");
@@ -175,7 +183,7 @@ public partial class MainWindow : Window
                 Log($"OSTRZEŻENIE: {warning}");
             StatusText.Text = "Paczka została przygotowana.";
             MessageBox.Show($"Gotowe!\n\n{path}\n\nOtwórz README-IMPORT.txt, aby dokończyć import w s&box.",
-                "Konwersja 0.3", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Konwersja 0.4", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {

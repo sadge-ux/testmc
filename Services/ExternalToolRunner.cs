@@ -5,6 +5,8 @@ namespace GModToSboxConverter.Services;
 
 public sealed class ExternalToolRunner
 {
+    private static readonly string[] ModelExtensions = [".fbx", ".dmx", ".smd", ".obj"];
+
     public async Task<ExternalToolResult> RunAsync(
         string executable,
         string argumentsTemplate,
@@ -16,6 +18,8 @@ public sealed class ExternalToolRunner
             throw new FileNotFoundException("Nie znaleziono programu dekompilującego.", executable);
         if (!File.Exists(inputMdl))
             throw new FileNotFoundException("Nie znaleziono wejściowego pliku MDL.", inputMdl);
+        if (string.IsNullOrWhiteSpace(argumentsTemplate))
+            throw new ArgumentException("Podaj argumenty wymagane przez wybrany dekompilator.", nameof(argumentsTemplate));
 
         Directory.CreateDirectory(outputDirectory);
         var arguments = argumentsTemplate
@@ -44,12 +48,20 @@ public sealed class ExternalToolRunner
 
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
-        await process.WaitForExitAsync(cancellationToken);
+        try
+        {
+            await process.WaitForExitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch { }
+            throw;
+        }
 
         var exports = Directory.Exists(outputDirectory)
             ? Directory.EnumerateFiles(outputDirectory, "*.*", SearchOption.AllDirectories)
-                .Where(x => new[] { ".fbx", ".dmx", ".smd", ".obj" }
-                    .Contains(Path.GetExtension(x), StringComparer.OrdinalIgnoreCase))
+                .Where(x => ModelExtensions.Contains(Path.GetExtension(x), StringComparer.OrdinalIgnoreCase))
+                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
                 .ToList()
             : [];
 
