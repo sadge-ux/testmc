@@ -96,7 +96,7 @@ public static class VtfConverter
         if (major == 7 && minor >= 2 && headerSize >= 65)
         {
             s.Position = 63;
-            depth = Math.Max(1, r.ReadUInt16());
+            depth = Math.Max(1, (int)r.ReadUInt16());
         }
 
         if (headerSize < 64 || headerSize > s.Length)
@@ -128,7 +128,7 @@ public static class VtfConverter
         }
 
         return new Header(major, minor, headerSize, width, height,
-            Math.Max(1, frames), Math.Max(1, mipCount), highFormat,
+            Math.Max(1, (int)frames), Math.Max(1, (int)mipCount), highFormat,
             lowFormat, lowWidth, lowHeight, depth, flags, highOffset, faces);
     }
 
