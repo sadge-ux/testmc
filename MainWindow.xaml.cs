@@ -10,7 +10,7 @@ public partial class MainWindow : Window
 {
     private readonly AddonScanner _scanner = new();
     private readonly PackageBuilder _builder = new();
-    private readonly ExternalToolRunner _toolRunner = new();
+    private readonly NativeSourceDecompiler _nativeDecompiler = new();
     private readonly ObservableCollection<AssetFile> _assets = [];
     private AssetReport? _lastReport;
     private bool _singleMdl;
@@ -51,70 +51,37 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ChooseDecompiler_Click(object sender, RoutedEventArgs e)
-    {
-        var dialog = new OpenFileDialog
-        {
-            Title = "Wybierz CrowbarCommandLineDecomp.exe",
-            Filter = "Programy (*.exe)|*.exe|Wszystkie pliki (*.*)|*.*",
-            CheckFileExists = true
-        };
-        if (dialog.ShowDialog() == true)
-        {
-            DecompilerPathBox.Text = dialog.FileName;
-            DecompilerArgsBox.Text = "Automatyczne argumenty: -p {input} -o {output}";
-            Log($"Wybrano Crowbar Command Line: {dialog.FileName}");
-            Log("Argumenty Crowbara są wbudowane — nie trzeba ich ręcznie wpisywać.");
-        }
-    }
-
     private async void RunDecompiler_Click(object sender, RoutedEventArgs e)
     {
         var mdlDialog = new OpenFileDialog
         {
-            Title = "Wybierz model MDL do eksportu",
+            Title = "Wybierz model Source 1 do eksportu",
             Filter = "Model Source 1 (*.mdl)|*.mdl",
             CheckFileExists = true
         };
         if (mdlDialog.ShowDialog() != true) return;
 
-        var exe = DecompilerPathBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(exe))
-        {
-            MessageBox.Show("Wybierz najpierw plik EXE dekompilatora.");
-            return;
-        }
-
         var output = Path.Combine(OutputPathBox.Text, "GModToSbox_Import", "ModelExport",
             Path.GetFileNameWithoutExtension(mdlDialog.FileName));
         try
         {
-            StatusText.Text = "Uruchamianie dekompilatora...";
-            Log($"START: {mdlDialog.FileName}");
+            StatusText.Text = "Odczytywanie MDL / VVD / VTX...";
+            Log($"NATIVE DECOMPILER START: {mdlDialog.FileName}");
             Log($"KATALOG EKSPORTU: {output}");
-            var result = await _toolRunner.RunCrowbarAsync(exe,
-                mdlDialog.FileName, output);
-            Log($"KOD ZAKOŃCZENIA: {result.ExitCode}");
-            if (!string.IsNullOrWhiteSpace(result.StandardOutput))
-                Log(result.StandardOutput.Trim());
-            if (!string.IsNullOrWhiteSpace(result.StandardError))
-                Log($"STDERR: {result.StandardError.Trim()}");
-            foreach (var file in result.ExportedModels)
-                Log($"WYEKSPORTOWANO: {file}");
-
-            StatusText.Text = result.ExitCode == 0
-                ? $"Proces zakończony • znalezione eksporty: {result.ExportedModels.Count}"
-                : $"Program zakończył się kodem {result.ExitCode}";
-            MessageBox.Show(
-                $"Proces zakończony kodem: {result.ExitCode}\nZnalezione pliki QC/SMD/FBX/DMX/OBJ: {result.ExportedModels.Count}\n\n{output}\n\nSprawdź log programu, jeśli eksport się nie powiódł.",
-                "Eksport modelu", MessageBoxButton.OK,
-                result.ExitCode == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            var result = await _nativeDecompiler.DecompileAsync(mdlDialog.FileName, output);
+            Log($"MODEL: {result.ModelName}; MDL v{result.MdlVersion}; checksum 0x{unchecked((uint)result.Checksum):X8}");
+            Log($"GEOMETRIA: {result.VertexCount} wierzchołków; {result.MeshCount} meshów");
+            Log($"OBJ: {result.ObjPath}");
+            Log($"INFO: {result.InfoPath}");
+            StatusText.Text = $"Eksport zakończony • {result.VertexCount} wierzchołków • {result.MeshCount} meshów";
+            MessageBox.Show($"Eksport zakończony.\n\nModel: {result.ModelName}\nWierzchołki: {result.VertexCount}\nMeshe: {result.MeshCount}\n\n{result.ObjPath}\n\nUwaga: OBJ nie zachowuje wag kości ani animacji. Szczegóły w model-info.json.",
+                "Wbudowany decompiler", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            Log($"BŁĄD EKSPORTU: {ex.Message}");
+            Log($"BŁĄD DEKOMPILACJI: {ex.Message}");
             StatusText.Text = "Eksport nie powiódł się.";
-            MessageBox.Show(ex.Message, "Błąd eksportu", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, "Błąd dekompilacji", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -169,15 +136,7 @@ public partial class MainWindow : Window
         try
         {
             StatusText.Text = "Przygotowywanie paczki...";
-            var decompiler = DecompilerPathBox.Text.Trim();
-            if (_lastReport.Models.Count > 0 && string.IsNullOrWhiteSpace(decompiler))
-            {
-                var choice = MessageBox.Show(
-                    "Nie wybrano dekompilatora MDL. Paczka zostanie przygotowana z teksturami i plikami źródłowymi, ale bez eksportu geometrii. Kontynuować?",
-                    "Brak dekompilatora", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-                if (choice != MessageBoxResult.Yes) return;
-            }
-            var path = await _builder.BuildAsync(_lastReport, decompiler, DecompilerArgsBox.Text);
+            var path = await _builder.BuildAsync(_lastReport);
             Log($"Paczka przygotowana: {path}");
             foreach (var note in _lastReport.Notes)
                 Log($"INFO: {note}");
@@ -185,7 +144,7 @@ public partial class MainWindow : Window
                 Log($"OSTRZEŻENIE: {warning}");
             StatusText.Text = "Paczka została przygotowana.";
             MessageBox.Show($"Gotowe!\n\n{path}\n\nOtwórz README-IMPORT.txt, aby dokończyć import w s&box.",
-                "Konwersja 0.5", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Konwersja 0.6", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {

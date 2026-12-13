@@ -74,7 +74,7 @@ public sealed class AddonScanner
                 CompanionFiles = companions,
                 IsDirectlyImportableBySbox = false,
                 Status = hasVvd
-                    ? "Wykryto MDL i VVD. Wymagana ekstrakcja do FBX/DMX/SMD."
+                    ? "Wykryto MDL i VVD. Sprawdź również plik VTX dla eksportu geometrii."
                     : "Brak pliku VVD lub nie znaleziono go obok MDL."
             });
         }
@@ -94,8 +94,8 @@ public sealed class AddonScanner
         if (report.Models.Count == 0)
             report.Warnings.Add("Nie znaleziono plików MDL. Jeśli addon zawiera już FBX/DMX/SMD, można je skopiować do etapu przygotowania.");
 
-        report.Warnings.Add("s&box ModelDoc nie importuje bezpośrednio Source 1 MDL. Model trzeba najpierw wyeksportować do FBX, DMX lub SMD.");
-        report.Warnings.Add("Wersja 0.4 uruchamia skonfigurowany dekompilator dla wykrytych modeli MDL. Automatyczny retargeting szkieletów i animacji nie jest jeszcze zaimplementowany.");
+        report.Warnings.Add("Wbudowany czytnik eksportuje geometrię LOD 0 do OBJ. Skinning, animacje i flexy nie są jeszcze konwertowane.");
+        report.Warnings.Add("Do eksportu geometrii wymagane są pliki MDL, VVD i zgodny VTX z pasującym checksum.");
         return report;
     }
 }
