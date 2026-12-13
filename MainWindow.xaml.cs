@@ -55,14 +55,16 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Wybierz plik EXE dekompilatora MDL",
+            Title = "Wybierz CrowbarCommandLineDecomp.exe",
             Filter = "Programy (*.exe)|*.exe|Wszystkie pliki (*.*)|*.*",
             CheckFileExists = true
         };
         if (dialog.ShowDialog() == true)
         {
             DecompilerPathBox.Text = dialog.FileName;
-            Log($"Wybrano narzędzie zewnętrzne: {dialog.FileName}");
+            DecompilerArgsBox.Text = "Automatyczne argumenty: -p {input} -o {output}";
+            Log($"Wybrano Crowbar Command Line: {dialog.FileName}");
+            Log("Argumenty Crowbara są wbudowane — nie trzeba ich ręcznie wpisywać.");
         }
     }
 
@@ -90,7 +92,7 @@ public partial class MainWindow : Window
             StatusText.Text = "Uruchamianie dekompilatora...";
             Log($"START: {mdlDialog.FileName}");
             Log($"KATALOG EKSPORTU: {output}");
-            var result = await _toolRunner.RunAsync(exe, DecompilerArgsBox.Text,
+            var result = await _toolRunner.RunCrowbarAsync(exe,
                 mdlDialog.FileName, output);
             Log($"KOD ZAKOŃCZENIA: {result.ExitCode}");
             if (!string.IsNullOrWhiteSpace(result.StandardOutput))
@@ -104,7 +106,7 @@ public partial class MainWindow : Window
                 ? $"Proces zakończony • znalezione eksporty: {result.ExportedModels.Count}"
                 : $"Program zakończył się kodem {result.ExitCode}";
             MessageBox.Show(
-                $"Proces zakończony kodem: {result.ExitCode}\nZnalezione pliki FBX/DMX/SMD/OBJ: {result.ExportedModels.Count}\n\n{output}\n\nSprawdź log programu, jeśli eksport się nie powiódł.",
+                $"Proces zakończony kodem: {result.ExitCode}\nZnalezione pliki QC/SMD/FBX/DMX/OBJ: {result.ExportedModels.Count}\n\n{output}\n\nSprawdź log programu, jeśli eksport się nie powiódł.",
                 "Eksport modelu", MessageBoxButton.OK,
                 result.ExitCode == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }
@@ -183,7 +185,7 @@ public partial class MainWindow : Window
                 Log($"OSTRZEŻENIE: {warning}");
             StatusText.Text = "Paczka została przygotowana.";
             MessageBox.Show($"Gotowe!\n\n{path}\n\nOtwórz README-IMPORT.txt, aby dokończyć import w s&box.",
-                "Konwersja 0.4", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Konwersja 0.5", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {

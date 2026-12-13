@@ -5,37 +5,38 @@ namespace GModToSboxConverter.Services;
 
 public sealed class ExternalToolRunner
 {
-    private static readonly string[] ModelExtensions = [".fbx", ".dmx", ".smd", ".obj"];
+    private static readonly string[] ExportExtensions =
+    [
+        ".fbx", ".dmx", ".smd", ".obj", ".qc", ".qci", ".vta", ".vrd"
+    ];
 
-    public async Task<ExternalToolResult> RunAsync(
+    public async Task<ExternalToolResult> RunCrowbarAsync(
         string executable,
-        string argumentsTemplate,
         string inputMdl,
         string outputDirectory,
         CancellationToken cancellationToken = default)
     {
         if (!File.Exists(executable))
-            throw new FileNotFoundException("Nie znaleziono programu dekompilującego.", executable);
+            throw new FileNotFoundException("Nie znaleziono Crowbar Command Line.", executable);
         if (!File.Exists(inputMdl))
             throw new FileNotFoundException("Nie znaleziono wejściowego pliku MDL.", inputMdl);
-        if (string.IsNullOrWhiteSpace(argumentsTemplate))
-            throw new ArgumentException("Podaj argumenty wymagane przez wybrany dekompilator.", nameof(argumentsTemplate));
 
         Directory.CreateDirectory(outputDirectory);
-        var arguments = argumentsTemplate
-            .Replace("{input}", Quote(inputMdl), StringComparison.OrdinalIgnoreCase)
-            .Replace("{output}", Quote(outputDirectory), StringComparison.OrdinalIgnoreCase);
-
         var startInfo = new ProcessStartInfo
         {
             FileName = executable,
-            Arguments = arguments,
             WorkingDirectory = Path.GetDirectoryName(inputMdl)!,
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             CreateNoWindow = true
         };
+
+        // Crowbar CLI: CrowbarCommandLineDecomp.exe -p model.mdl -o output-folder
+        startInfo.ArgumentList.Add("-p");
+        startInfo.ArgumentList.Add(Path.GetFullPath(inputMdl));
+        startInfo.ArgumentList.Add("-o");
+        startInfo.ArgumentList.Add(Path.GetFullPath(outputDirectory));
 
         using var process = new Process { StartInfo = startInfo };
         var stdout = new StringBuilder();
@@ -44,13 +45,14 @@ public sealed class ExternalToolRunner
         process.ErrorDataReceived += (_, e) => { if (e.Data is not null) stderr.AppendLine(e.Data); };
 
         if (!process.Start())
-            throw new InvalidOperationException("Nie udało się uruchomić programu.");
+            throw new InvalidOperationException("Nie udało się uruchomić Crowbar Command Line.");
 
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         try
         {
             await process.WaitForExitAsync(cancellationToken);
+            process.WaitForExit();
         }
         catch (OperationCanceledException)
         {
@@ -58,17 +60,13 @@ public sealed class ExternalToolRunner
             throw;
         }
 
-        var exports = Directory.Exists(outputDirectory)
-            ? Directory.EnumerateFiles(outputDirectory, "*.*", SearchOption.AllDirectories)
-                .Where(x => ModelExtensions.Contains(Path.GetExtension(x), StringComparer.OrdinalIgnoreCase))
-                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
-                .ToList()
-            : [];
+        var exports = Directory.EnumerateFiles(outputDirectory, "*", SearchOption.AllDirectories)
+            .Where(x => ExportExtensions.Contains(Path.GetExtension(x), StringComparer.OrdinalIgnoreCase))
+            .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         return new ExternalToolResult(process.ExitCode, stdout.ToString(), stderr.ToString(), exports);
     }
-
-    private static string Quote(string value) => "\"" + value.Replace("\"", "\\\"") + "\"";
 }
 
 public sealed record ExternalToolResult(

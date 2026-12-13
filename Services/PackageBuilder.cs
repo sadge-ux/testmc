@@ -74,8 +74,8 @@ public sealed class PackageBuilder
                 try
                 {
                     report.Notes.Add($"Dekompilacja: {model.RelativePath}");
-                    var result = await _toolRunner.RunAsync(
-                        decompilerPath, decompilerArguments, input, modelOutput, cancellationToken);
+                    var result = await _toolRunner.RunCrowbarAsync(
+                        decompilerPath, input, modelOutput, cancellationToken);
 
                     model.ExportedModelFiles = result.ExportedModels
                         .Select(x => Path.GetRelativePath(outputRoot, x))
@@ -136,8 +136,8 @@ public sealed class PackageBuilder
 
         WAŻNE:
         - Program nie generuje binarnego .vmdl. Nie da się go uzyskać przez zmianę rozszerzenia.
-        - Wynik zależy od wybranego dekompilatora i jego argumentów.
-        - SMD/OBJ mogą wymagać dodatkowego importera lub konwersji do FBX/DMX.
+        - Dekompilacja MDL jest wykonywana przez Crowbar Command Line; argumenty -p i -o są ustawiane automatycznie.
+        - Crowbar standardowo eksportuje QC/SMD; dalszy import może wymagać Blender + Source Tools i przygotowania w ModelDoc.
         - Animacje, fizyka, flexy, sekwencje i rig wymagają osobnej weryfikacji.
         - Citizen i niezależne postacie nie mają automatycznego retargetingu w tej wersji.
         - VMT jest analizowany, ale parametry shaderów trzeba ręcznie dopasować do Source 2.
