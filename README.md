@@ -1,10 +1,10 @@
-# GMod → s&box Converter 0.6
+# GMod → s&box Converter 0.7
 
 Windows WPF utility for preparing Garry's Mod / Source 1 assets for import into s&box.
 
 ## Native Source 1 model reader
 
-Version 0.6 removes the Crowbar executable requirement. The converter contains its own initial Source 1 studio-model reader and uses the model file set:
+Version 0.7 removes the Crowbar executable requirement. The converter contains its own initial Source 1 studio-model reader and uses the model file set:
 
 - `.mdl` — model structure, material references and bone names;
 - `.vvd` — vertex positions, normals and UV coordinates;
@@ -43,3 +43,25 @@ dotnet restore
 dotnet build -c Release
 dotnet publish -c Release -r win-x64 --self-contained true
 ```
+
+
+## Wersja 0.7 — eksport SMD ze szkieletem i skinningiem
+
+Decompiler zapisuje teraz dodatkowo:
+
+- `model.smd` — siatka referencyjna, hierarchia kości, pozycje/rotacje referencyjne oraz do trzech wpływów kości na wierzchołek;
+- `model_idle.smd` — statyczna klatka szkieletu dla przykładowej sekwencji;
+- `model.qc` — pomocniczy szablon kompilacji Source;
+- `model.obj` / `model.mtl` — dotychczasowy eksport statycznej geometrii;
+- `model-info.json` — metadane i ograniczenia eksportu.
+
+### Ograniczenia 0.7
+
+To nie jest jeszcze pełny konwerter animacji ani bezpośredni importer s&box. Nie są eksportowane sekwencje animacji, flexy, IK, eyeballs, fizyka ani kompletne materiały Source do VMAT. SMD/QC wymagają testu na rzeczywistych modelach i w docelowym pipeline. Współrzędne są zachowane w układzie Source; konwersję osi/jednostek należy wykonać w następnym etapie importu.
+
+
+## Hotfix 0.7.1 — MDL header offsets
+
+Fixed the root `studiohdr_t` field offsets used for bones, textures, skin references, skin families, and body parts. The previous build read several of these values four bytes too early, which could interpret the `cdtextureindex` as a skin count and stop with `Nieprawidłowa tabela skinów MDL`. The skin replacement table is a matrix `short[numskinfamilies][numskinref]`; this exporter currently selects family 0.
+
+This hotfix addresses the reported skin-table parsing failure. It does not claim that every MDL/VVD/VTX variant is supported; test with the model's matching sidecar files. Build still requires the .NET 10 SDK.

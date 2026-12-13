@@ -72,9 +72,11 @@ public partial class MainWindow : Window
             Log($"MODEL: {result.ModelName}; MDL v{result.MdlVersion}; checksum 0x{unchecked((uint)result.Checksum):X8}");
             Log($"GEOMETRIA: {result.VertexCount} wierzchołków; {result.MeshCount} meshów");
             Log($"OBJ: {result.ObjPath}");
+            Log($"SMD (szkielet + skinning): {result.SmdPath}");
+            Log($"QC: {result.QcPath}");
             Log($"INFO: {result.InfoPath}");
-            StatusText.Text = $"Eksport zakończony • {result.VertexCount} wierzchołków • {result.MeshCount} meshów";
-            MessageBox.Show($"Eksport zakończony.\n\nModel: {result.ModelName}\nWierzchołki: {result.VertexCount}\nMeshe: {result.MeshCount}\n\n{result.ObjPath}\n\nUwaga: OBJ nie zachowuje wag kości ani animacji. Szczegóły w model-info.json.",
+            StatusText.Text = $"Eksport zakończony • {result.VertexCount} wierzchołków • {result.MeshCount} meshów • SMD ze skinningiem";
+            MessageBox.Show($"Eksport zakończony.\n\nModel: {result.ModelName}\nWierzchołki: {result.VertexCount}\nMeshe: {result.MeshCount}\n\nSMD: {result.SmdPath}\nQC: {result.QcPath}\nOBJ: {result.ObjPath}\n\nSMD zawiera szkielet referencyjny i wagi kości. Animacje nadal nie są eksportowane.",
                 "Wbudowany decompiler", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
@@ -144,7 +146,7 @@ public partial class MainWindow : Window
                 Log($"OSTRZEŻENIE: {warning}");
             StatusText.Text = "Paczka została przygotowana.";
             MessageBox.Show($"Gotowe!\n\n{path}\n\nOtwórz README-IMPORT.txt, aby dokończyć import w s&box.",
-                "Konwersja 0.6", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Konwersja 0.7", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
