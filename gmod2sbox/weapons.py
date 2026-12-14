@@ -174,7 +174,7 @@ def _quat(angles):
     return ",".join(f"{c:.6f}" for c in quat_from_euler(roll, pitch, yaw))
 
 
-def model_prefab(cls, kind, info, sequences, melee=False):
+def model_prefab(cls, kind, info, sequences, melee=False, hands=None):
     """View/world model prefab with renderer, BaseWeaponModel and muzzle/eject points."""
     g = lambda *p: _guid(cls, kind, *p)
     ref = lambda name: {"_type": "gameobject", "go": g(name)}
@@ -194,10 +194,16 @@ def model_prefab(cls, kind, info, sequences, melee=False):
         MuzzleGameObject=ref("muzzle"), ShellEjectGameObject=ref("eject"),
         # melee weapons must not inherit the default muzzle flash / brass / tracer
         **({"MuzzleEffect": None, "EjectBrass": None, "TracerEffect": None} if melee else {}))
-    return _prefab(_go(g("root"), f"{cls}_{kind}", [renderer, weapon_model], points.values()))
+    children = list(points.values())
+    if hands:
+        arms = _component(g("arms_renderer"), "Sandbox.SkinnedModelRenderer", Model=hands["vmdl"], UseAnimGraph=False,
+                          BoneMergeTarget={"_type": "component", "component_id": g("renderer"), "go": g("root"),
+                                           "component_type": "SkinnedModelRenderer"})
+        children.append(_go(g("arms"), "hands", [arms]))
+    return _prefab(_go(g("root"), f"{cls}_{kind}", [renderer, weapon_model], children))
 
 
-def convert_weapons(vfs, out, log, convert_model):
+def convert_weapons(vfs, out, log, convert_model, hand_models=()):
     weapons, scripts = read_all(vfs)
     sounds = Sounds(vfs, out, log, scripts)
     classes = []
@@ -216,8 +222,12 @@ def convert_weapons(vfs, out, log, convert_model):
             else:
                 log.warn(f"{cls}: brak modelu {path} (z gry? dodaj --gmod)")
         seqs = infos.get("viewmodel", {}).get("sequences", [])
-        if w["values"].get("UseHands") is True:
-            log.warn(f"{cls}: viewmodel typu c_ (UseHands) - ręce GMod nie są częścią modelu, podłącz własne")
+        hands = None
+        base_name = s["viewmodel"].rsplit("/", 1)[-1]
+        if "viewmodel" in infos and (w["values"].get("UseHands") is True or base_name.startswith("c_")):
+            hands = next(filter(None, (convert_model(p, False) for p in hand_models)), None)
+            if not hands:
+                log.warn(f"{cls}: viewmodel c_ potrzebuje modelu rąk - dodaj --gmod albo wskaż go przez --hands")
 
         root_props = {
             "DisplayName": display, "PreferredSlot": s["slot"], "HoldType": HOLD.get(s["hold"], "none"),
@@ -266,7 +276,8 @@ def convert_weapons(vfs, out, log, convert_model):
         for kind, key in (("viewmodel", "vm"), ("worldmodel", "wm")):
             if kind in infos:
                 rel = f"weapons/{ident}_{key}.prefab"
-                out.text(rel, model_prefab(ident, key, infos[kind], seqs if key == "vm" else [], s["melee"]))
+                out.text(rel, model_prefab(ident, key, infos[kind], seqs if key == "vm" else [], s["melee"],
+                                           hands if key == "vm" else None))
                 prop = "ViewModelPrefab" if key == "vm" else "WorldModelPrefab"
                 root_props[prop] = {"_type": "gameobject", "prefab": out.res(rel)}
 

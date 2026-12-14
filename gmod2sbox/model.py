@@ -1,7 +1,7 @@
 """One Source model -> vmdl + dmx + materials."""
 import re
 
-from . import dmx, mdl, vmdl
+from . import dmx, mdl, player, vmdl
 
 
 def safe(name):
@@ -112,6 +112,10 @@ def convert_model(vfs, path, out, materials, log, want_anims=True):
                 material_groups.append(vmdl.node("MaterialGroup", name=f"skin{n}", remaps=swaps))
         children.insert(0, vmdl.node("MaterialGroupList", children=material_groups))
 
+    # keep every bone: c_ arm bones carry no vertices but hands are bone-merged onto them
+    if len(model.bones) > 1:
+        children.append(vmdl.node("BoneMarkupList", bone_cull_type="None"))
+
     # attachments
     nodes = []
     for a in model.attachments:
@@ -141,7 +145,8 @@ def convert_model(vfs, path, out, materials, log, want_anims=True):
                            for e in seq.events if e.event in (5004, 5008) and e.options]})
         if anim_nodes:
             children.append(vmdl.node("AnimationList", children=anim_nodes))
-        if model.include_models:
+        # playermodels are animated by the s&box skeleton instead (GmodPlayerModel)
+        if model.include_models and not player.is_biped(model):
             log.warn(f"{path}: animacje z $includemodel ({', '.join(model.include_models)}) nie są dołączane")
 
     # physics

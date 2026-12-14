@@ -3,7 +3,7 @@ import os
 import sys
 import traceback
 
-from . import model, weapons
+from . import model, player, weapons
 from .materials import MaterialConverter
 from .vfs import Vfs
 
@@ -52,7 +52,7 @@ class Out:
 
 
 def convert(addon, project, gmod=None, extra=(), name=None, only=None, anims=True, flip_normals=False,
-            emit=print):
+            emit=print, hands=None):
     log = Log(emit)
     vfs = Vfs()
     addon = os.path.abspath(addon)
@@ -83,10 +83,23 @@ def convert(addon, project, gmod=None, extra=(), name=None, only=None, anims=Tru
                         traceback.print_exc()
         return cache[path]
 
-    classes = weapons.convert_weapons(vfs, out, log, one)
+    registered, addon_hands = player.registrations(vfs)
+    hand_models = [hands] if hands else addon_hands + list(player.DEFAULT_HANDS)
+    classes = weapons.convert_weapons(vfs, out, log, one, hand_models)
+    for path in registered:
+        one(path)
     for path in sorted(addon_files):
         if path.endswith(".mdl") and (not only or only.lower() in path):
             one(path)
+
+    players = []
+    for path, info in cache.items():
+        if info and player.is_biped(info["model"]) and (path in registered or "/weapons/" not in path):
+            players.append(f"{registered.get(path, os.path.basename(path)[:-4])} = {info['vmdl']}")
+    if players:
+        out.code("GmodPlayerModel.cs", player.component_code())
+        out.text("playermodels.txt", "\n".join(sorted(players)) + "\n")
+        log.info(f"Playermodele: {len(players)} (lista w Assets/{out.res('playermodels.txt')})")
     done = sum(1 for v in cache.values() if v)
     log.info(f"\nGotowe: {done} modeli, {len(classes)} broni, {len(failed)} błędów, {len(log.warnings)} ostrzeżeń.")
     with open(os.path.join(project, f"gmod2sbox_{name}.log"), "w", encoding="utf-8") as f:
@@ -100,12 +113,14 @@ def main(argv=None):
     ap.add_argument("project", help="folder projektu s&box (ten z Assets/ i Code/)")
     ap.add_argument("--gmod", help="folder instalacji GarrysMod (materiały/dźwięki/modele z gry)")
     ap.add_argument("--extra", action="append", default=[], help="dodatkowy folder/.gma z zależnościami")
+    ap.add_argument("--hands", help="ścieżka modelu rąk, np. models/weapons/c_arms_cstrike.mdl")
     ap.add_argument("--name", help="nazwa podfolderu w Assets/gmod/")
     ap.add_argument("--only", help="konwertuj tylko modele zawierające ten tekst w ścieżce")
     ap.add_argument("--no-anims", action="store_true")
     ap.add_argument("--flip-normals", action="store_true", help="odwróć zielony kanał map normalnych")
     a = ap.parse_args(argv)
-    _, _, failed = convert(a.addon, a.project, a.gmod, a.extra, a.name, a.only, not a.no_anims, a.flip_normals)
+    _, _, failed = convert(a.addon, a.project, a.gmod, a.extra, a.name, a.only, not a.no_anims, a.flip_normals,
+                           hands=a.hands)
     return 1 if failed else 0
 
 

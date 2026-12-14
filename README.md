@@ -26,11 +26,20 @@ Przydatne opcje: `--extra` (addon z zależnościami, np. baza broni), `--only na
 2. Otwórz jeden .vmdl w ModelDoc (wygląd, animacje, kolizje).
 3. Przeciągnij `weapons/<broń>.prefab` na scenę z graczem (PlayerController + inventory).
 
+## Playermodele
+Modele ze szkieletem ValveBiped są wykrywane same. Lista: `Assets/gmod/<addon>/playermodels.txt`.
+Na obiekcie gracza (z PlayerController) dodaj komponent **GMod Playermodel** i ustaw pole `Model` na wybrany .vmdl.
+Model z GMod porusza się tak jak postać s&box; hitboxy i kolizje zostają z postaci s&box.
+Po śmierci: jeśli tworzysz ragdoll postaci s&box, ustaw jego renderer jako `Source`.
+
+## Ręce w viewmodelach c_
+Dodawane automatycznie. Kolejność: `--hands`, `AddValidHands` z addonu, `c_arms_citizen` z gry (wymaga `--gmod`).
+
 ## Ograniczenia
 - Logika Lua (własne PrimaryAttack, SCP-owe zdolności, HUD, net) NIE jest tłumaczona. Trafia jako komentarz do pliku .cs.
   Przenoszone są: nazwa, slot, hold type, amunicja, obrażenia, szybkostrzelność, spread, recoil, dźwięki, animacje.
-- Viewmodele `c_` (UseHands) nie mają rąk — ręce GMod nie pasują do szkieletu s&box.
+- Ręce z HL2/CS:S to assety Valve — do gry publikowanej na s&box użyj własnych.
 - Worldmodel jest przypinany do kości `hold_r`; pozycję w dłoni trzeba zwykle poprawić w prefabie `_wm`.
-- Pomijane: flexy (mimika), jigglebones, stawy ragdolli, hitboxy, animacje addytywne i z `$includemodel`, LOD-y, .ogg.
+- Pomijane: flexy (mimika), jigglebones, stawy ragdolli, animacje addytywne i z `$includemodel`, LOD-y, .ogg.
 - Materiały to przybliżenie (kolor, normalna, szorstkość z phong, przezroczystość, selfillum).
 - Konwertuj tylko treści, do których masz prawa. Assety z HL2/CS:S nie wolno publikować w grze na s&box bez zgody właściciela.
