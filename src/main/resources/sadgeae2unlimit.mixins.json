@@ -4,7 +4,7 @@
   "package": "pl.sadge.ae2unlimit.mixin",
   "compatibilityLevel": "JAVA_21",
   "refmap": "sadgeae2unlimit.refmap.json",
-  "mixins": [
+  "server": [
     "BasicCellInventoryMixin"
   ],
   "injectors": {

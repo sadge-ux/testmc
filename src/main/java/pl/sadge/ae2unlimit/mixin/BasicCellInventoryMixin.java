@@ -1,17 +1,16 @@
 package pl.sadge.ae2unlimit.mixin;
 
+import appeng.api.storage.cells.IBasicCellItem;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Constant;
-import appeng.api.storage.cells.IBasicCellItem;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * Removes AE2 19.2.20's hard-coded 63-type cap from BasicCellInventory.
- * The cell's byte capacity and bytes-per-type accounting remain unchanged,
- * so the available bytes still determine the practical maximum.
+ * Removes the two type-count restrictions applied by AE2 19.2.20 when
+ * constructing BasicCellInventory. Cell byte capacity remains unchanged.
  */
 @Mixin(targets = "appeng.me.cells.BasicCellInventory")
 public abstract class BasicCellInventoryMixin {
@@ -24,8 +23,7 @@ public abstract class BasicCellInventoryMixin {
             ),
             require = 1
     )
-    private int sadge$removeCellDeclared63Limit(IBasicCellItem cell, ItemStack stack) {
-        // Use the largest signed int; the cell's actual byte budget remains the limiting factor.
+    private int sadge$removeDeclaredTypeLimit(IBasicCellItem cell, ItemStack stack) {
         return Integer.MAX_VALUE;
     }
 
@@ -34,7 +32,7 @@ public abstract class BasicCellInventoryMixin {
             constant = @Constant(intValue = 63),
             require = 1
     )
-    private int sadge$removeInventory63Clamp(int original) {
+    private int sadge$removeHardCodedTypeLimit(int original) {
         return Integer.MAX_VALUE;
     }
 }

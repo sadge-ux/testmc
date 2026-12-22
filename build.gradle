@@ -15,6 +15,13 @@ java {
     withSourcesJar()
 }
 
+repositories {
+    mavenCentral()
+    maven { url = 'https://www.cursemaven.com' }
+    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+    maven { url = 'https://maven.neoforged.net/releases' }
+}
+
 neoForge {
     version = neoforge_version
 
@@ -32,24 +39,56 @@ neoForge {
     }
 }
 
-repositories {
-    mavenCentral()
-    maven { url = 'https://modmaven.dev' }
-    maven { url = 'https://www.cursemaven.com' }
-    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
-    maven { url = 'https://maven.neoforged.net/releases' }
-}
-
 dependencies {
-    // AE2 is needed only at compile time. The server must provide AE2 19.2.20.
+    // AE2 is compile-time only. The actual server must provide AE2 19.2.20.
     compileOnly "curse.maven:applied-energistics-2-223794:9676922"
+
+    // Mixin API + annotation processor (the AP generates the refmap bundled in the final JAR).
     compileOnly 'org.spongepowered:mixin:0.8.7'
     annotationProcessor 'org.spongepowered:mixin:0.8.7:processor'
 }
 
-sourceSets.main.resources.srcDir 'src/generated/resources'
+def generatedMixinResources = layout.buildDirectory.dir('generated/mixin-resources')
+def generatedRefmap = generatedMixinResources.map { it.file('sadgeae2unlimit.refmap.json') }
 
-jar {
+sourceSets.main.resources.srcDir(generatedMixinResources)
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+
+    options.compilerArgs += [
+        "-AoutRefMapFile=${generatedRefmap.get().asFile.absolutePath}",
+        "-AdefaultObfuscationEnv=searge"
+    ]
+
+    doFirst {
+        generatedMixinResources.get().asFile.mkdirs()
+    }
+}
+
+tasks.named('processResources') {
+    dependsOn tasks.named('compileJava')
+}
+
+tasks.register('verifyMixinRefmap') {
+    dependsOn tasks.named('compileJava')
+    inputs.file(generatedRefmap)
+    doLast {
+        def refmapFile = generatedRefmap.get().asFile
+        if (!refmapFile.isFile()) {
+            throw new GradleException("Mixin refmap was not generated: ${refmapFile}")
+        }
+        def parsed = new groovy.json.JsonSlurper().parse(refmapFile)
+        if (!(parsed instanceof Map)) {
+            throw new GradleException("Mixin refmap is not a valid JSON object")
+        }
+        logger.lifecycle("Verified generated Mixin refmap: ${refmapFile}")
+    }
+}
+
+tasks.named('jar') {
+    dependsOn tasks.named('verifyMixinRefmap')
     manifest {
         attributes([
             'MixinConfigs': 'sadgeae2unlimit.mixins.json'
@@ -57,8 +96,10 @@ jar {
     }
 }
 
+tasks.named('build') {
+    dependsOn tasks.named('verifyMixinRefmap')
+}
+
 tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
-    options.release = 21
-    options.compilerArgs += ["-AoutRefMap=${projectDir}/src/main/resources/sadgeae2unlimit.refmap.json"]
+    options.compilerArgs += ['-Xlint:deprecation', '-Xlint:unchecked']
 }
