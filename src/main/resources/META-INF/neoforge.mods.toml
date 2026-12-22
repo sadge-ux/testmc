@@ -1,0 +1,35 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="sadgeae2unlimit"
+version="1.0.0"
+displayName="SADGE AE2 Unlimit"
+authors="SADGE"
+description='''Removes AE2's hard-coded 63-type storage cell limit while preserving byte capacity accounting.'''
+displayTest="IGNORE_SERVER_VERSION"
+
+[[dependencies.sadgeae2unlimit]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.268,)"
+ordering="NONE"
+side="SERVER"
+
+[[dependencies.sadgeae2unlimit]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="SERVER"
+
+[[dependencies.sadgeae2unlimit]]
+modId="ae2"
+type="required"
+versionRange="[19.2.20,19.2.21)"
+ordering="AFTER"
+side="SERVER"
+
+[[mixins]]
+config="sadgeae2unlimit.mixins.json"

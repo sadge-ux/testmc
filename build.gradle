@@ -1,0 +1,64 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.80'
+}
+
+group = mod_group
+version = mod_version
+
+base {
+    archivesName = mod_id
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+
+neoForge {
+    version = neoforge_version
+
+    runs {
+        server {
+            server()
+            gameDirectory = project.file('run')
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://modmaven.dev' }
+    maven { url = 'https://www.cursemaven.com' }
+    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+    maven { url = 'https://maven.neoforged.net/releases' }
+}
+
+dependencies {
+    // AE2 is needed only at compile time. The server must provide AE2 19.2.20.
+    compileOnly "curse.maven:applied-energistics-2-223794:9676922"
+    compileOnly 'org.spongepowered:mixin:0.8.7'
+    annotationProcessor 'org.spongepowered:mixin:0.8.7:processor'
+}
+
+sourceSets.main.resources.srcDir 'src/generated/resources'
+
+jar {
+    manifest {
+        attributes([
+            'MixinConfigs': 'sadgeae2unlimit.mixins.json'
+        ])
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+    options.compilerArgs += ["-AoutRefMap=${projectDir}/src/main/resources/sadgeae2unlimit.refmap.json"]
+}

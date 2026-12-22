@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "pl.sadge.ae2unlimit.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "sadgeae2unlimit.refmap.json",
+  "mixins": [
+    "BasicCellInventoryMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
